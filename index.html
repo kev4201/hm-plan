@@ -645,9 +645,7 @@ if (!window.matchMedia('(display-mode: standalone)').matches && !navigator.stand
 }
 
 // Service worker
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('sw.js');
-}
+
 
 load();
 updateProgress();
