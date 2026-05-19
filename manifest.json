@@ -1,0 +1,24 @@
+{
+  "name": "Wörthersee HM Trainingsplan 2026",
+  "short_name": "HM Plan",
+  "description": "20-Wochen Halbmarathon Trainingsplan – Wörthersee 27. September 2026",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#111111",
+  "theme_color": "#111111",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

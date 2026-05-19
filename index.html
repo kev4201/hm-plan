@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="HM Plan">
+<meta name="theme-color" content="#111111">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Wörthersee HM Plan</title>
+<style>
+:root {
+  --bg: #111111;
+  --bg2: #1c1c1e;
+  --bg3: #2c2c2e;
+  --border: #3a3a3c;
+  --text: #f2f2f7;
+  --text2: #8e8e93;
+  --text3: #636366;
+  --green: #30d158;
+  --green-dim: #1a3d25;
+  --accent: #1D9E75;
+  --amber: #ffd60a;
+  --amber-dim: #3d3000;
+  --red: #ff453a;
+  --red-dim: #3d1210;
+  --blue: #0a84ff;
+  --blue-dim: #001a3d;
+  --ph1: #30d158;
+  --ph2: #ffd60a;
+  --ph3: #ff6b35;
+  --ph4: #0a84ff;
+  --ph5: #8e8e93;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif; overflow: hidden; }
+
+/* LAYOUT */
+#app { display: flex; flex-direction: column; height: 100%; }
+
+/* HEADER */
+#header {
+  background: rgba(17,17,17,0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  padding: calc(var(--safe-top) + 12px) 16px 12px;
+  border-bottom: 0.5px solid var(--border);
+  flex-shrink: 0;
+  z-index: 100;
+}
+.header-row { display: flex; justify-content: space-between; align-items: center; }
+.header-title { font-size: 17px; font-weight: 600; }
+.header-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+.countdown-pill {
+  background: var(--bg3);
+  border-radius: 20px;
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+/* PROGRESS */
+#progress-wrap { padding: 10px 16px 0; }
+.prog-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--text2); margin-bottom: 5px; }
+.prog-bar { background: var(--bg3); border-radius: 4px; height: 4px; overflow: hidden; }
+.prog-fill { background: var(--accent); height: 4px; border-radius: 4px; transition: width .4s ease; }
+
+/* PHASE FILTER */
+#phase-filter {
+  display: flex;
+  gap: 8px;
+  padding: 10px 16px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  flex-shrink: 0;
+}
+#phase-filter::-webkit-scrollbar { display: none; }
+.pill {
+  flex-shrink: 0;
+  padding: 5px 13px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 500;
+  border: 1.5px solid var(--border);
+  color: var(--text2);
+  background: transparent;
+  cursor: pointer;
+  transition: all .15s;
+}
+.pill.active { color: #111; font-weight: 600; border-color: transparent; }
+.pill[data-ph="0"].active { background: var(--text); }
+.pill[data-ph="1"].active { background: var(--ph1); }
+.pill[data-ph="2"].active { background: var(--ph2); }
+.pill[data-ph="3"].active { background: var(--ph3); }
+.pill[data-ph="4"].active { background: var(--ph4); }
+.pill[data-ph="5"].active { background: var(--ph5); }
+
+/* SCROLL AREA */
+#scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 0 calc(var(--safe-bottom) + 16px); }
+
+/* PHASE SECTION */
+.phase-section { margin-bottom: 8px; }
+.phase-label {
+  padding: 14px 16px 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--text3);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.phase-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+
+/* WEEK CARD */
+.week-card {
+  margin: 0 16px 10px;
+  background: var(--bg2);
+  border-radius: 14px;
+  overflow: hidden;
+  border: 0.5px solid var(--border);
+}
+.week-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 0.5px solid var(--border);
+}
+.week-num { font-size: 15px; font-weight: 600; }
+.week-date { font-size: 12px; color: var(--text2); }
+.week-km { font-size: 11px; font-weight: 600; color: var(--text2); background: var(--bg3); padding: 2px 8px; border-radius: 10px; }
+.week-header.recovery .week-km { background: var(--bg3); }
+.week-header.recovery .week-num::after { content: ' ↓'; color: var(--text3); }
+
+/* SESSION ROW */
+.session {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 14px;
+  border-bottom: 0.5px solid var(--border);
+  cursor: pointer;
+  transition: background .1s;
+  min-height: 52px;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.session:last-child { border-bottom: none; }
+.session:active { background: var(--bg3); }
+
+/* Checkbox */
+.cb-wrap {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  margin-top: 1px;
+  border-radius: 50%;
+  border: 2px solid var(--border);
+  background: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all .2s;
+}
+.session.done .cb-wrap {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.cb-check {
+  width: 12px;
+  height: 12px;
+  opacity: 0;
+  transition: opacity .15s;
+}
+.session.done .cb-check { opacity: 1; }
+
+/* Day badge */
+.day-badge {
+  flex-shrink: 0;
+  width: 28px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text2);
+  margin-top: 3px;
+}
+
+/* Session content */
+.s-content { flex: 1; min-width: 0; }
+.s-title {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  line-height: 1.3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+.s-detail { font-size: 12px; color: var(--text2); margin-top: 3px; line-height: 1.4; }
+.session.done .s-title { text-decoration: line-through; color: var(--text3); }
+.session.done .s-detail { color: var(--border); }
+.session.done .day-badge { color: var(--border); }
+
+/* Tags */
+.tag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  letter-spacing: .02em;
+}
+.tag-easy { background: rgba(29,158,117,.2); color: #30d158; }
+.tag-q { background: rgba(255,107,53,.2); color: #ff6b35; }
+.tag-q5 { background: rgba(255,69,58,.2); color: #ff453a; }
+.tag-long { background: rgba(10,132,255,.2); color: #0a84ff; }
+.tag-rec { background: var(--bg3); color: var(--text3); }
+.tag-race { background: #ffd60a; color: #111; }
+.tag-hm { background: rgba(10,132,255,.2); color: #0a84ff; }
+.warn-tag { background: rgba(255,214,10,.15); color: var(--amber); font-size: 10px; font-weight: 600; padding: 2px 6px; border-radius: 5px; }
+
+/* ZONES SHEET */
+#zones-section {
+  margin: 0 16px 24px;
+  display: none;
+}
+#zones-section.visible { display: block; }
+.zone-table { background: var(--bg2); border-radius: 14px; overflow: hidden; border: 0.5px solid var(--border); }
+.zone-hdr { display: grid; grid-template-columns: 2fr 1.5fr 1.5fr; padding: 8px 14px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--text3); border-bottom: 0.5px solid var(--border); }
+.zone-row-z { display: grid; grid-template-columns: 2fr 1.5fr 1.5fr; padding: 11px 14px; font-size: 13px; border-bottom: 0.5px solid var(--border); align-items: center; }
+.zone-row-z:last-child { border-bottom: none; }
+.zone-row-z.warn { background: rgba(255,214,10,.06); }
+.zone-row-z.info { background: rgba(10,132,255,.06); }
+.zdot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 7px; vertical-align: middle; flex-shrink: 0; }
+.zone-name { font-weight: 500; }
+.zone-hf { color: var(--text2); }
+.zone-pace { color: var(--text2); }
+
+/* BOTTOM TAB BAR */
+#tabbar {
+  display: flex;
+  background: rgba(28,28,30,0.95);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-top: 0.5px solid var(--border);
+  padding: 8px 0 calc(var(--safe-bottom) + 4px);
+  flex-shrink: 0;
+}
+.tab {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 0;
+  cursor: pointer;
+  color: var(--text3);
+  font-size: 10px;
+  font-weight: 500;
+  transition: color .15s;
+  -webkit-user-select: none;
+}
+.tab.active { color: var(--accent); }
+.tab svg { width: 24px; height: 24px; }
+
+/* RACE header special */
+.race-header {
+  background: linear-gradient(135deg, #1D9E75 0%, #0a84ff 100%);
+  border: none;
+}
+.race-header .week-num { color: #fff; }
+.race-header .week-date { color: rgba(255,255,255,.7); }
+.race-header .week-km { background: rgba(255,255,255,.2); color: #fff; }
+.race-session-special { background: rgba(255,214,10,.08); }
+
+/* Install banner */
+#install-banner {
+  display: none;
+  margin: 0 16px 10px;
+  background: var(--bg2);
+  border: 0.5px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  color: var(--text2);
+  line-height: 1.5;
+}
+#install-banner strong { color: var(--text); display: block; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <div id="header">
+    <div class="header-row">
+      <div>
+        <div class="header-title">Wörthersee HM 🏃</div>
+        <div class="header-sub">20-Wochen Plan · 27. Sep 2026</div>
+      </div>
+      <div class="countdown-pill" id="countdown">– Tage</div>
+    </div>
+    <div id="progress-wrap">
+      <div class="prog-row"><span>In Garmin eingetragen</span><span id="prog-txt">0 / 0</span></div>
+      <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+    </div>
+  </div>
+
+  <!-- PHASE FILTER -->
+  <div id="phase-filter">
+    <button class="pill active" data-ph="0" onclick="filterPhase(0)">Alle</button>
+    <button class="pill" data-ph="1" onclick="filterPhase(1)">Phase 1</button>
+    <button class="pill" data-ph="2" onclick="filterPhase(2)">Phase 2</button>
+    <button class="pill" data-ph="3" onclick="filterPhase(3)">Phase 3</button>
+    <button class="pill" data-ph="4" onclick="filterPhase(4)">Phase 4</button>
+    <button class="pill" data-ph="5" onclick="filterPhase(5)">Tapering</button>
+  </div>
+
+  <!-- SCROLL AREA -->
+  <div id="scroll">
+
+    <!-- Install hint (shown in browser, not when installed) -->
+    <div id="install-banner">
+      <strong>📲 Als App installieren</strong>
+      Safari → Teilen-Symbol → „Zum Home-Bildschirm" → Hinzufügen
+    </div>
+
+    <!-- PLAN TAB -->
+    <div id="plan-view">
+
+    <!-- PHASE 1 -->
+    <div class="phase-section" data-ph="1">
+      <div class="phase-label"><span class="phase-dot" style="background:var(--ph1)"></span>Phase 1 – Grundlage · Wk 1–4 · 12. Mai – 8. Jun</div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 1</span><span class="week-date">12.–18. Mai</span><span class="week-km">~28 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Garmin Zone 2 · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>40 min locker + 6×100m Strides</div><div class="s-detail">7:20–8:10/km · Strides am Ende kurz anziehen</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>65 min langer Lauf</div><div class="s-detail">7:20–8:10/km · konsequent unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 2</span><span class="week-date">19.–25. Mai</span><span class="week-km">~30 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>40 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker + 6×100m Strides</div><div class="s-detail">7:20–8:10/km · Strides am Ende</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>70 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 3</span><span class="week-date">26. Mai – 1. Jun</span><span class="week-km">~33 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker + 6×100m Strides</div><div class="s-detail">7:20–8:10/km · Strides am Ende</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>75 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header recovery"><span class="week-num">Woche 4</span><span class="week-date">2.–8. Jun</span><span class="week-km">~25 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Regen</span>30 min sehr locker</div><div class="s-detail">noch langsamer · echte Erholung</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Optional</span>Ruhetag oder 20 min spazieren</div><div class="s-detail">kein Stress</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · keine Strides</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>60 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+    </div>
+
+    <!-- PHASE 2 -->
+    <div class="phase-section" data-ph="2">
+      <div class="phase-label"><span class="phase-dot" style="background:var(--ph2)"></span>Phase 2 – Schwelle · Wk 5–8 · 9. Jun – 6. Jul</div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 5</span><span class="week-date">9.–15. Jun</span><span class="week-km">~32 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q">Z4</span>Schwellenlauf 3×8 min</div><div class="s-detail">10' warm → 3×8' @ Zone 4 (168–178 bpm / 6:00–6:15/km) · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>75 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 6</span><span class="week-date">16.–22. Jun</span><span class="week-km">~35 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q">Z4</span>Schwellenlauf 3×8 min</div><div class="s-detail">10' warm → 3×8' @ Zone 4 (168–178 bpm) · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>50 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>80 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 7</span><span class="week-date">23.–29. Jun</span><span class="week-km">~38 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q">Z4</span>Schwellenlauf 4×8 min <span class="warn-tag">+1</span></div><div class="s-detail">10' warm → 4×8' @ Zone 4 (168–178 bpm) · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>50 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>85 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header recovery"><span class="week-num">Woche 8</span><span class="week-date">30. Jun – 6. Jul</span><span class="week-km">~28 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q">Z4</span>Schwellenlauf 2×8 min</div><div class="s-detail">10' warm → 2×8' @ Zone 4 · 2' Trab → 10' cool · kürzer, Tempo bleibt</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Optional</span>Ruhetag</div><div class="s-detail">Erholung Priorität</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>40 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>65 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+    </div>
+
+    <!-- PHASE 3 -->
+    <div class="phase-section" data-ph="3">
+      <div class="phase-label"><span class="phase-dot" style="background:var(--ph3)"></span>Phase 3 – VO2Max &amp; HM-Spezifisch · Wk 9–13 · 7. Jul – 10. Aug</div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 9</span><span class="week-date">7.–13. Jul</span><span class="week-km">~35 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q5">Z5</span>VO2Max 4×3 min</div><div class="s-detail">10' warm → 4×3' @ Zone 5 (>178 bpm / 5:35–5:45/km) · 90" Gehen → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>50 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>85 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 10</span><span class="week-date">14.–20. Jul</span><span class="week-km">~38 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 3×10 min</div><div class="s-detail">10' warm → 3×10' @ 6:00/km · 2' Trab → 10' cool · pace-gesteuert!</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>50 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>90 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 11</span><span class="week-date">21.–27. Jul</span><span class="week-km">~41 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q5">Z5</span>VO2Max 5×3 min <span class="warn-tag">+1</span></div><div class="s-detail">10' warm → 5×3' @ Zone 5 (>178 bpm) · 90" Gehen → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>55 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>90 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 12</span><span class="week-date">28. Jul – 3. Aug</span><span class="week-km">~43 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 3×12 min <span class="warn-tag">+2 min</span></div><div class="s-detail">10' warm → 3×12' @ 6:00/km · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>55 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>95 min langer Lauf</div><div class="s-detail">7:20–8:10/km · längste Einheit des Plans</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header recovery"><span class="week-num">Woche 13</span><span class="week-date">4.–10. Aug</span><span class="week-km">~30 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-q5">Z5</span>VO2Max 4×3 min (Reduzierwoche)</div><div class="s-detail">10' warm → 4×3' @ Zone 5 · 90" Gehen → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Optional</span>Ruhetag</div><div class="s-detail">Erholung Priorität</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>70 min langer Lauf</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+      </div>
+    </div>
+
+    <!-- PHASE 4 -->
+    <div class="phase-section" data-ph="4">
+      <div class="phase-label"><span class="phase-dot" style="background:var(--ph4)"></span>Phase 4 – Renntempo · Wk 14–17 · 11. Aug – 7. Sep</div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 14</span><span class="week-date">11.–17. Aug</span><span class="week-km">~38 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 3×15 min</div><div class="s-detail">10' warm → 3×15' @ 6:00/km · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>55 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>90 min + 15 min HM-Finish</div><div class="s-detail">90' locker → letzte 15' @ 6:00/km · erste Rennsimulation</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 15</span><span class="week-date">18.–24. Aug</span><span class="week-km">~41 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 3×15 min</div><div class="s-detail">10' warm → 3×15' @ 6:00/km · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>55 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>85 min + 20 min HM-Finish</div><div class="s-detail">85' locker → letzte 20' @ 6:00/km</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 16</span><span class="week-date">25.–31. Aug</span><span class="week-km">~43 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>6 km @ HM-Pace <span class="warn-tag">neu!</span></div><div class="s-detail">10' warm → 6 km @ 6:00/km ohne Pause → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>55 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>90 min + 20 min HM-Finish</div><div class="s-detail">90' locker → letzte 20' @ 6:00/km · peak-Woche!</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header recovery"><span class="week-num">Woche 17</span><span class="week-date">1.–7. Sep</span><span class="week-km">~32 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 2×15 min</div><div class="s-detail">10' warm → 2×15' @ 6:00/km · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Optional</span>Ruhetag</div><div class="s-detail">Erholung vor der letzten Phase</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>75 min langer Lauf</div><div class="s-detail">7:20–8:10/km · kein HM-Finish · erholen</div></div></div>
+      </div>
+    </div>
+
+    <!-- PHASE 5 -->
+    <div class="phase-section" data-ph="5">
+      <div class="phase-label"><span class="phase-dot" style="background:var(--ph5)"></span>Phase 5 – Tapering · Wk 18–20 · 8.–27. Sep</div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 18</span><span class="week-date">8.–14. Sep</span><span class="week-km">~35 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 2×10 min</div><div class="s-detail">10' warm → 2×10' @ 6:00/km · 2' Trab → 10' cool</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>35 min locker</div><div class="s-detail">7:20–8:10/km · Füllerlauf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>45 min locker</div><div class="s-detail">7:20–8:10/km · unter 139 bpm</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>80 min langer Lauf</div><div class="s-detail">7:20–8:10/km · kein HM-Finish</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header"><span class="week-num">Woche 19</span><span class="week-date">15.–21. Sep</span><span class="week-km">~25 km</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-hm">HM</span>HM-Pace 4×5 min</div><div class="s-detail">10' warm → 4×5' @ 6:00/km · 90" Trab → 10' cool · kurz &amp; scharf</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Frei</span>Ruhetag</div><div class="s-detail">Energie sammeln</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>40 min locker</div><div class="s-detail">7:20–8:10/km · keine Heldentaten</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">So</div><div class="s-content"><div class="s-title"><span class="tag tag-long">LR</span>65 min + 10 min HM-Pace</div><div class="s-detail">65' locker → 10' @ 6:00/km · letzter langer Lauf</div></div></div>
+      </div>
+
+      <div class="week-card">
+        <div class="week-header race-header"><span class="week-num">Woche 20 🏁</span><span class="week-date">22.–27. Sep</span><span class="week-km">RENNEN</span></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Di</div><div class="s-content"><div class="s-title"><span class="tag tag-easy">Z2</span>25 min + 4×100m Strides</div><div class="s-detail">sehr locker · Strides zum Aktivieren</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Mi</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Regen</span>20 min spazieren</div><div class="s-detail">Ausrüstung checken · gut schlafen</div></div></div>
+        <div class="session" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge">Do</div><div class="s-content"><div class="s-title"><span class="tag tag-rec">Frei</span>Ruhetag</div><div class="s-detail">Komplett freihalten</div></div></div>
+        <div class="session race-session-special" onclick="toggle(this)"><div class="cb-wrap"><svg class="cb-check" viewBox="0 0 12 12" fill="none"><polyline points="2,6 5,9 10,3" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></div><div class="day-badge" style="color:#ffd60a">So</div><div class="s-content"><div class="s-title"><span class="tag tag-race">RENNEN 🎉</span>Wörthersee Halbmarathon</div><div class="s-detail">27. Sep 2026 · 6:00/km · Ziel ~2:06 · viel Spaß!</div></div></div>
+      </div>
+    </div>
+    </div><!-- end plan-view -->
+
+    <!-- ZONES VIEW -->
+    <div id="zones-view" style="display:none;padding:0 16px 24px">
+      <div style="padding:14px 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text3)">Trainingszonen · HFmax 197 bpm</div>
+      <div class="zone-table">
+        <div class="zone-hdr"><span>Zone</span><span>HF (bpm)</span><span>Pace (/km)</span></div>
+        <div class="zone-row-z"><span><span class="zdot" style="background:#30d158"></span><span class="zone-name">Z2 Grundlage</span></span><span class="zone-hf">118–139</span><span class="zone-pace">7:20–8:10</span></div>
+        <div class="zone-row-z warn"><span><span class="zdot" style="background:#ffd60a"></span><span class="zone-name" style="color:#ffd60a">Z3 Grauzone ⚠</span></span><span class="zone-hf" style="color:#ffd60a">139–168</span><span class="zone-pace" style="color:#ffd60a">6:15–7:20</span></div>
+        <div class="zone-row-z"><span><span class="zdot" style="background:#ff6b35"></span><span class="zone-name">Z4 Schwelle</span></span><span class="zone-hf">168–178</span><span class="zone-pace">6:00–6:15</span></div>
+        <div class="zone-row-z"><span><span class="zdot" style="background:#ff453a"></span><span class="zone-name">Z5 VO2Max</span></span><span class="zone-hf">&gt;178</span><span class="zone-pace">5:35–5:45</span></div>
+        <div class="zone-row-z info"><span><span class="zdot" style="background:#0a84ff"></span><span class="zone-name" style="color:#0a84ff">HM-Renntempo</span></span><span class="zone-hf" style="color:#0a84ff">165–175</span><span class="zone-pace" style="color:#0a84ff">6:00</span></div>
+      </div>
+
+      <div style="padding:14px 0 8px;font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--text3)">Schlüsseleinheiten</div>
+      <div class="zone-table">
+        <div style="padding:12px 14px;border-bottom:0.5px solid var(--border)">
+          <div style="font-size:13px;font-weight:600;margin-bottom:5px"><span class="tag tag-q" style="margin-right:6px">Z4</span>Schwellenlauf</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">10' warm → 3–4×8' @ 168–178 bpm (6:00–6:15/km) · 2' Trab → 10' cool. Gefühl: einzelne Wörter ja, Sätze nein.</div>
+        </div>
+        <div style="padding:12px 14px;border-bottom:0.5px solid var(--border)">
+          <div style="font-size:13px;font-weight:600;margin-bottom:5px"><span class="tag tag-q5" style="margin-right:6px">Z5</span>VO2Max Intervalle</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">10' warm → 4–6×3' @ >178 bpm (5:35–5:45/km) · 90" Gehen → 10' cool. Puls soll ans Ende jedes Intervals auf 180–185 klettern.</div>
+        </div>
+        <div style="padding:12px 14px;border-bottom:0.5px solid var(--border)">
+          <div style="font-size:13px;font-weight:600;margin-bottom:5px"><span class="tag tag-hm" style="margin-right:6px">HM</span>HM-Pace Blöcke</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">10' warm → 3×10–15' @ exakt 6:00/km · 2' Trab → 10' cool. Pace-gesteuert, nicht pulsgesteuert!</div>
+        </div>
+        <div style="padding:12px 14px">
+          <div style="font-size:13px;font-weight:600;margin-bottom:5px"><span class="tag tag-long" style="margin-right:6px">LR</span>Langer Lauf mit Finish</div>
+          <div style="font-size:12px;color:var(--text2);line-height:1.6">80–90' @ Garmin Zone 2 (unter 139 bpm) → letzte 15–20' @ 6:00/km. Renntempo in müdem Zustand üben.</div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end scroll -->
+
+  <!-- TAB BAR -->
+  <div id="tabbar">
+    <div class="tab active" id="tab-plan" onclick="switchTab('plan')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><line x1="8" y1="14" x2="10" y2="14"/><line x1="8" y1="18" x2="10" y2="18"/></svg>
+      Plan
+    </div>
+    <div class="tab" id="tab-zones" onclick="switchTab('zones')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+      Zonen
+    </div>
+  </div>
+
+</div><!-- end app -->
+
+<script>
+var KEY = 'wh_hm_2026_v2';
+var RACE = new Date('2026-09-27T08:00:00');
+
+// Countdown
+function updateCountdown() {
+  var now = new Date();
+  var diff = Math.ceil((RACE - now) / 86400000);
+  var el = document.getElementById('countdown');
+  if (diff > 0) el.textContent = diff + ' Tage';
+  else if (diff === 0) el.textContent = 'Heute! 🎉';
+  else el.textContent = 'Geschafft! 🏅';
+}
+updateCountdown();
+
+// Progress
+function updateProgress() {
+  var all = document.querySelectorAll('.session').length;
+  var done = document.querySelectorAll('.session.done').length;
+  var pct = all ? Math.round(done / all * 100) : 0;
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-txt').textContent = done + ' / ' + all;
+}
+
+// Toggle
+function toggle(el) {
+  el.classList.toggle('done');
+  save();
+  updateProgress();
+}
+
+// Save/Load
+function save() {
+  var sessions = document.querySelectorAll('.session');
+  var state = Array.from(sessions).map(s => s.classList.contains('done'));
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch(e) {}
+}
+function load() {
+  try {
+    var state = JSON.parse(localStorage.getItem(KEY));
+    if (!Array.isArray(state)) return;
+    var sessions = document.querySelectorAll('.session');
+    sessions.forEach((s, i) => { if (state[i]) s.classList.add('done'); });
+  } catch(e) {}
+}
+
+// Phase filter
+var activePhase = 0;
+function filterPhase(ph) {
+  activePhase = ph;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  document.querySelector('.pill[data-ph="' + ph + '"]').classList.add('active');
+  document.querySelectorAll('.phase-section').forEach(s => {
+    s.style.display = (ph === 0 || parseInt(s.dataset.ph) === ph) ? '' : 'none';
+  });
+  document.getElementById('scroll').scrollTo(0, 0);
+}
+
+// Tab switch
+function switchTab(tab) {
+  document.getElementById('plan-view').style.display = tab === 'plan' ? '' : 'none';
+  document.getElementById('phase-filter').style.display = tab === 'plan' ? '' : 'none';
+  document.getElementById('zones-view').style.display = tab === 'zones' ? '' : 'none';
+  document.getElementById('tab-plan').classList.toggle('active', tab === 'plan');
+  document.getElementById('tab-zones').classList.toggle('active', tab === 'zones');
+}
+
+// Install banner
+if (!window.matchMedia('(display-mode: standalone)').matches && !navigator.standalone) {
+  document.getElementById('install-banner').style.display = 'block';
+}
+
+// Service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js');
+}
+
+load();
+updateProgress();
+</script>
+</body>
+</html>
